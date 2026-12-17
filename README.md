@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Energy Intelligence
 
 A local-first Flask application for energy consumption analytics, forecasting, anomaly screening, optimization guidance, and report export. The bundled dataset is **synthetic demo data** and is not a real meter reading.
@@ -43,3 +44,7 @@ Add your own screenshots here after running locally.
 
 ## Limitations
 This portfolio build is designed for local execution. Uploads are process-local and there is no database or persistent multi-user storage. Do not deploy with debug mode enabled. Free/serverless hosts may use ephemeral filesystems, sleep, impose upload/time limits, or terminate long model runs; do not assume uploaded files or trained state persist. Configure a production WSGI server and a secure secret before any public deployment.
+=======
+# Energy-inteligence
+AI-Based Energy Forecasting and Analytics using Python, Flask, Excel, Machine Learning, and Interactive Dashboards.
+>>>>>>> 2a5c9d9b556d34fcc018f396ae99ef604d706bae
