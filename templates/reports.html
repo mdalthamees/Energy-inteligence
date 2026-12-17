@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="reports-view">
+  <video class="reports-view__video" autoplay muted loop playsinline preload="metadata"
+    poster="{{ url_for('static', filename='images/energy_hero.png') }}" aria-hidden="true" tabindex="-1">
+    <source src="{{ url_for('static', filename='assets/renewable-energy-background.mp4') }}" type="video/mp4">
+  </video>
+  <div class="reports-view__content">
+    <h1>Reports &amp; Insights</h1>
+    <p class="muted">Export a snapshot of the active dataset and its summary.</p>
+    <div class="grid three">
+      <div class="panel"><h3>PDF Report</h3><p>Executive summary and key KPIs.</p><a class="button" href="{{ url_for('reports.pdf') }}">Download PDF</a></div>
+      <div class="panel"><h3>Excel Workbook</h3><p>Summary and processed dataset sheets.</p><a class="button" href="{{ url_for('reports.excel') }}">Download Excel</a></div>
+      <div class="panel"><h3>CSV Data</h3><p>Download the active source data.</p><a class="button" href="{{ url_for('reports.csv') }}">Download CSV</a></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

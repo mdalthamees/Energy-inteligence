@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Energy Forecasting</h1>
+<p class="muted">Review recent energy use, compare holdout model accuracy, and estimate future consumption.</p>
+
+<div class="kpis">
+  <div class="kpi"><small>Usable records</small><strong>{{ '{:,}'.format(rows) }}</strong><em>Active dataset</em></div>
+  <div class="kpi"><small>Total consumption</small><strong>{{ '%.1f'|format(stats.total or 0) }} kWh</strong><em>Observed history</em></div>
+  <div class="kpi"><small>Average per record</small><strong>{{ '%.2f'|format(stats.average or 0) }} kWh</strong><em>Historical average</em></div>
+  <div class="kpi"><small>Peak interval</small><strong>{{ '%.2f'|format(stats.maximum or 0) }} kWh</strong><em>{{ stats.peak or 'Not available' }}</em></div>
+  <div class="kpi"><small>Lowest interval</small><strong>{{ '%.2f'|format(stats.minimum or 0) }} kWh</strong><em>Observed minimum</em></div>
+  <div class="kpi"><small>History coverage</small><strong>{{ start_date }}</strong><em>Through {{ end_date }}</em></div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Recent Daily Energy Use</h3><span>Last {{ history_trend|length }} observed days</span></div>
+  <div id="history" class="chart"></div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Forecast Setup</h3><span>Chronological holdout evaluation</span></div>
+  <p class="muted">Select a forecast horizon. Model estimates use the active dataset and require at least 80 usable hourly observations.</p>
+  <form method="post" class="inline-form">
+    <label>Forecast horizon
+      <select name="horizon">
+        <option value="24">24 hours</option>
+        <option value="168">7 days</option>
+        <option value="720">30 days</option>
+        <option value="2160">90 days</option>
+      </select>
+    </label>
+    <button>Train models &amp; forecast</button>
+  </form>
+</div>
+
+{% if result %}
+<div class="panel">
+  <div class="panel-head"><h3>Selected model: {{ result.best_model }}</h3><span>Chronological holdout scores</span></div>
+  <div class="table-wrap">
+    <table><tr><th>Model</th><th>MAE</th><th>RMSE</th><th>R²</th><th>WAPE %</th></tr>
+    {% for name,m in result.metrics.items() %}
+    <tr><td>{{ name }}</td><td>{{ '%.3f'|format(m.MAE) }}</td><td>{{ '%.3f'|format(m.RMSE) }}</td><td>{{ '%.3f'|format(m.R2) if m.R2 is not none else 'N/A' }}</td><td>{{ '%.2f'|format(m.WAPE) if m.WAPE is not none else 'N/A' }}</td></tr>
+    {% endfor %}</table>
+  </div>
+</div>
+
+{% if result.forecast_summary %}
+<div class="kpis">
+  <div class="kpi"><small>Forecast steps</small><strong>{{ result.forecast_summary.steps }}</strong><em>Hourly estimates</em></div>
+  <div class="kpi"><small>Projected total</small><strong>{{ '%.1f'|format(result.forecast_summary.total) }} kWh</strong><em>Across forecast horizon</em></div>
+  <div class="kpi"><small>Projected average</small><strong>{{ '%.2f'|format(result.forecast_summary.average) }} kWh</strong><em>Per forecast hour</em></div>
+  <div class="kpi"><small>Projected peak</small><strong>{{ '%.2f'|format(result.forecast_summary.maximum) }} kWh</strong><em>Highest forecast interval</em></div>
+  <div class="kpi"><small>Projected minimum</small><strong>{{ '%.2f'|format(result.forecast_summary.minimum) }} kWh</strong><em>Lowest forecast interval</em></div>
+</div>
+{% endif %}
+
+<div class="grid two">
+  <div class="panel">
+    <div class="panel-head"><h3>Future Consumption Forecast</h3><span>Selected model: {{ result.best_model }}</span></div>
+    <div id="forecast" class="chart wide"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Model Error Comparison</h3><span>Lower is better · kWh</span></div>
+    <div id="model-errors" class="chart wide"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Holdout: Actual vs Predicted</h3><span>Selected model</span></div>
+    <div id="validation" class="chart wide"></div>
+  </div>
+</div>
+
+<script>
+const f={{ result.forecast|tojson }};
+const metrics={{ result.metrics|tojson }};
+const actual={{ result.actual|tojson }};
+const predicted={{ result.predicted|tojson }};
+function chartLayout(){return {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:45,r:15,t:15,b:45},yaxis:{gridcolor:'#26313d',title:'kWh'},xaxis:{gridcolor:'#26313d'}}}
+Plotly.newPlot('forecast',[{x:f.map(x=>x.timestamp),y:f.map(x=>x.forecast_kwh),type:'scatter',mode:'lines',name:'Forecast',line:{color:'#368bff',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(54,139,255,.16)',hovertemplate:'%{x}<br>%{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+const names=Object.keys(metrics);
+const errorLayout=chartLayout();errorLayout.barmode='group';errorLayout.yaxis.title='Error (kWh)';
+Plotly.newPlot('model-errors',[{x:names,y:names.map(n=>metrics[n].MAE),type:'bar',name:'MAE',marker:{color:'#2ee879'}},{x:names,y:names.map(n=>metrics[n].RMSE),type:'bar',name:'RMSE',marker:{color:'#368bff'}}],errorLayout,{displayModeBar:false,responsive:true});
+const steps=Array.from({length:actual.length},(_,i)=>i+1);
+const validationLayout=chartLayout();validationLayout.xaxis.title='Holdout observation';
+Plotly.newPlot('validation',[{x:steps,y:actual,type:'scatter',mode:'lines',name:'Actual',line:{color:'#2ee879'}},{x:steps,y:predicted,type:'scatter',mode:'lines',name:'Predicted',line:{color:'#368bff'},fill:'tonexty',fillcolor:'rgba(54,139,255,.18)'}],validationLayout,{displayModeBar:false,responsive:true});
+</script>
+{% else %}
+<div class="empty">Run a forecast to see model accuracy, projected energy use, and interval-level estimates.</div>
+{% endif %}
+
+<script>
+const history={{ history_trend|tojson }};
+Plotly.newPlot('history',[{x:history.map(x=>x.date),y:history.map(x=>x.kwh),type:'scatter',mode:'lines+markers',name:'Daily total',line:{color:'#2ee879',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(46,232,121,.15)',hovertemplate:'%{x}<br>%{y:.2f} kWh<extra></extra>'}],{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:45,r:15,t:12,b:42},xaxis:{gridcolor:'#26313d'},yaxis:{gridcolor:'#26313d',title:'kWh'}},{displayModeBar:false,responsive:true});
+</script>
+{% endblock %}

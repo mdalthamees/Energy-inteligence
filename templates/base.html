@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Energy Intelligence</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="bolt">ϟ</span>
+      <div><b>Energy<br>Intelligence</b><small>Smart Analytics. Sustainable Future.</small></div>
+    </div>
+    <nav>
+      {% for endpoint,label,icon,key in [
+        ('dashboard.overview','Overview','⌂','overview'),
+        ('analytics.analytics','Consumption Analytics','▥','analytics'),
+        ('forecasting.forecasting','Energy Forecasting','⌁','forecasting'),
+        ('anomalies.anomalies','Anomaly Detection','⚠','anomalies'),
+        ('optimization.optimization','Energy Optimization','ϟ','optimization'),
+        ('optimization.optimization','Cost & Sustainability','◈','sustainability'),
+        ('reports.reports','Reports & Insights','▤','reports')
+      ] %}
+      <a class="{{ 'active' if active==key else '' }}" href="{{ url_for(endpoint) }}"><span>{{ icon }}</span>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="side-promo">
+      <div class="promo-icon">☼</div>
+      <b>Greener Tomorrow</b>
+      <p>Starts with Smarter Energy Decisions.</p>
+    </div>
+    <div class="dataset">
+      <i></i>
+      <b>Dataset</b>
+      <small>{{ 'Uploaded dataset' if not demo|default(false) else 'Synthetic demo data' }}</small>
+      <small>Local analysis workspace</small>
+    </div>
+  </aside>
+  <main class="main">
+    <header>
+      <div class="search">⌕　Search insights, charts, or recommendations...</div>
+      <div class="user">◉　 Analyst　⌄</div>
+    </header>
+    <div class="main-content">
+      {% with messages=get_flashed_messages(with_categories=true) %}
+        {% for category,message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      <section class="page">{% block content %}{% endblock %}</section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Consumption Analytics</h1>
+<p class="muted">Explore consumption patterns, daily totals, and monthly changes in the active dataset.</p>
+
+<div class="kpis">
+  <div class="kpi"><small>Total consumption</small><strong>{{ '%.1f'|format(stats.total or 0) }} kWh</strong><em>Across the selected dataset</em></div>
+  <div class="kpi"><small>Average per record</small><strong>{{ '%.2f'|format(stats.average or 0) }} kWh</strong><em>Typical interval usage</em></div>
+  <div class="kpi"><small>Peak interval</small><strong>{{ '%.2f'|format(stats.maximum or 0) }} kWh</strong><em>{{ stats.peak or 'Not available' }}</em></div>
+  <div class="kpi"><small>Lowest interval</small><strong>{{ '%.2f'|format(stats.minimum or 0) }} kWh</strong><em>Minimum observed value</em></div>
+  <div class="kpi"><small>Usable records</small><strong>{{ '{:,}'.format(rows) }}</strong><em>After data validation</em></div>
+  <div class="kpi"><small>Dataset coverage</small><strong>{{ start_date }}</strong><em>Through {{ end_date }}</em></div>
+</div>
+
+<div class="grid two">
+  <div class="panel">
+    <div class="panel-head"><h3>Average Consumption by Hour</h3><span>Typical hourly profile</span></div>
+    <div id="hours" class="chart"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Recent Daily Consumption</h3><span>Last {{ daily_trend|length }} observed days</span></div>
+    <div id="daily-trend" class="chart"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Monthly Energy Consumption</h3><span>Last {{ monthly_trend|length }} months</span></div>
+    <div id="monthly-trend" class="chart"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Weekday vs Weekend</h3><span>Average kWh per record</span></div>
+    <div id="days" class="chart"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Average by Weekday</h3><span>Compare operating days</span></div>
+    <div id="weekday" class="chart"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Consumption Distribution</h3><span>kWh per record</span></div>
+    <div id="distribution" class="chart"></div>
+  </div>
+</div>
+
+<script>
+const b={{ breakdown|tojson }};
+const daily={{ daily_trend|tojson }};
+const monthly={{ monthly_trend|tojson }};
+const consumption={{ consumption_values|tojson }};
+function chartLayout(){return {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:42,r:14,t:14,b:42},yaxis:{gridcolor:'#26313d',title:'kWh'},xaxis:{gridcolor:'#26313d'}}}
+Plotly.newPlot('hours',[{x:Object.keys(b.hourly||{}),y:Object.values(b.hourly||{}),type:'scatter',mode:'lines+markers',name:'Average',line:{color:'#2ee879',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(46,232,121,.15)',hovertemplate:'Hour %{x}:00<br>%{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+Plotly.newPlot('daily-trend',[{x:daily.map(x=>x.date),y:daily.map(x=>x.kwh),type:'scatter',mode:'lines+markers',name:'Daily total',line:{color:'#368bff',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(54,139,255,.16)',hovertemplate:'%{x}<br>%{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+Plotly.newPlot('monthly-trend',[{x:monthly.map(x=>x.month),y:monthly.map(x=>x.kwh),type:'scatter',mode:'lines+markers',name:'Monthly total',line:{color:'#8b6cf6',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(139,108,246,.16)',hovertemplate:'%{x}<br>%{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+Plotly.newPlot('days',[{x:Object.keys(b.day_type||{}),y:Object.values(b.day_type||{}),type:'bar',marker:{color:['#368bff','#2ee879']},hovertemplate:'%{x}: %{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+Plotly.newPlot('weekday',[{x:Object.keys(b.weekday||{}),y:Object.values(b.weekday||{}),type:'bar',marker:{color:'#8b6cf6'},hovertemplate:'%{x}: %{y:.2f} kWh<extra></extra>'}],chartLayout(),{displayModeBar:false,responsive:true});
+const distributionLayout=chartLayout();
+distributionLayout.xaxis.title='kWh per interval';
+distributionLayout.yaxis.title='Records';
+Plotly.newPlot('distribution',[{x:consumption,type:'histogram',nbinsx:20,marker:{color:'#2ee879'},opacity:.8,hovertemplate:'%{x:.2f} kWh<br>%{y} records<extra></extra>'}],distributionLayout,{displayModeBar:false,responsive:true});
+</script>
+{% endblock %}

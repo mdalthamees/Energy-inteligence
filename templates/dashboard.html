@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="overview-hero">
+  <video class="overview-hero__video" autoplay muted loop playsinline preload="metadata"
+    poster="{{ url_for('static', filename='images/energy_hero.png') }}" aria-hidden="true" tabindex="-1">
+    <source src="{{ url_for('static', filename='videos/energy_hero.mp4') }}" type="video/mp4">
+  </video>
+  <div class="welcome">
+    <div>
+      <h1>Welcome Back, Analyst! 👋</h1>
+      <p>Your Energy Intelligence Dashboard {% if demo %}<span class="tag">SYNTHETIC DEMO DATA</span>{% endif %}</p>
+    </div>
+    <span class="date">Energy monitoring workspace</span>
+  </div>
+</section>
+<div class="kpis">
+  <div class="kpi"><small>⚡ Total Consumption</small><strong>{{ '%.1f'|format(stats.total or 0) }} kWh</strong><em>Across {{ rows }} records</em></div>
+  <div class="kpi"><small>▦ Avg. Consumption</small><strong>{{ '%.2f'|format(stats.average or 0) }} kWh</strong><em>Per record</em></div>
+  <div class="kpi"><small>ϟ Peak Consumption</small><strong>{{ '%.2f'|format(stats.maximum or 0) }} kWh</strong><em>{{ stats.peak or 'Not available' }}</em></div>
+  <div class="kpi"><small>◈ Estimated Cost</small><strong>Configure tariff</strong><em>INR / kWh</em></div>
+  <div class="kpi"><small>⚠ Data Anomalies</small><strong>See analysis</strong><em>Statistical screening</em></div>
+  <div class="kpi"><small>✦ Forecast Potential</small><strong>Run forecast</strong><em>Model results only</em></div>
+</div>
+<div class="grid two">
+  <div class="panel"><div class="panel-head"><h3>Energy Consumption Trend</h3><span>Daily total</span></div><div id="trend" class="chart"></div></div>
+  <div class="panel"><div class="panel-head"><h3>Consumption by Day</h3><span>Recent records</span></div><div id="daily" class="chart"></div></div>
+</div>
+<div class="grid two lower">
+  <div class="panel">
+    <h3>Dataset Upload</h3>
+    <p class="muted">CSV or Excel · required columns: timestamp, energy_consumption_kwh</p>
+    <form action="{{ url_for('dashboard.upload') }}" method="post" enctype="multipart/form-data"><input type="file" name="dataset" accept=".csv,.xlsx,.xls" required><button>Upload and analyze</button></form>
+    <p><a href="{{ url_for('dashboard.reset_demo') }}">Reset to synthetic demo data</a></p>
+  </div>
+  <div class="panel">
+    <h3>Executive Insights</h3>
+    <ul class="insights">
+      <li>Total energy: {{ '%.1f'|format(stats.total or 0) }} kWh</li>
+      <li>Minimum observed interval: {{ '%.2f'|format(stats.minimum or 0) }} kWh</li>
+      <li>Maximum observed interval: {{ '%.2f'|format(stats.maximum or 0) }} kWh</li>
+      <li>All values are dataset-derived; sample data is synthetic.</li>
+    </ul>
+  </div>
+</div>
+<script>
+const d={{ stats.daily|default({})|tojson }};
+Plotly.newPlot('trend',[{x:Object.keys(d),y:Object.values(d),type:'scatter',mode:'lines+markers',line:{color:'#2ee879',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(46,232,121,.12)'}],layout(),{displayModeBar:false,responsive:true});
+Plotly.newPlot('daily',[{x:Object.keys(d),y:Object.values(d),type:'bar',marker:{color:'#368bff'}}],layout(),{displayModeBar:false,responsive:true});
+function layout(){return {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:38,r:10,t:8,b:35},xaxis:{gridcolor:'#26313d'},yaxis:{gridcolor:'#26313d',title:'kWh'}}}
+</script>
+{% endblock %}
