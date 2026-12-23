@@ -1,1 +1,74 @@
-{% extends 'base.html' %}{% block content %}<h1>Energy Optimization</h1><p class="muted">Rule-based recommendations from observed patterns. Validate operational suitability before making changes.</p><div class="grid two">{% for r in recs %}<div class="panel"><span class="tag">{{ r.priority }} PRIORITY</span><h3>{{ r.title }}</h3><p>{{ r.issue }}</p><b>Suggested action</b><p>{{ r.action }}</p><small class="muted">{{ r.impact }}</small></div>{% endfor %}</div><div class="panel"><h3>Cost & Sustainability Calculator</h3><p class="muted">Enter your own tariff and emission factor. These are assumptions, not official rates.</p><form method="post" class="inline-form"><label>Tariff (INR/kWh)<input type="number" step="0.01" min="0" name="tariff" required></label><label>Emission factor (kg CO₂e/kWh)<input type="number" step="0.001" min="0" name="factor" required></label><button>Calculate</button></form>{% if cost is not none %}<div class="kpis"><div class="kpi"><small>Estimated dataset cost</small><strong>₹{{ '%.2f'|format(cost) }}</strong></div><div class="kpi"><small>Estimated emissions</small><strong>{{ emissions }} kg CO₂e</strong></div></div>{% endif %}</div>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<h1>Energy Optimization</h1>
+<p class="muted">Explore measured energy-use patterns and practical recommendations from the active dataset.</p>
+
+{% if not has_data %}
+<div class="empty">Upload a CSV or Excel dataset to see energy optimization recommendations.</div>
+{% else %}
+<div class="kpis">
+  <div class="kpi"><small>Total electricity consumption</small><strong>{{ '{:,.2f}'.format(stats.total) }} kWh</strong><em>Across {{ '{:,}'.format(stats.count) }} records</em></div>
+  <div class="kpi"><small>Average consumption per record</small><strong>{{ '{:.2f}'.format(stats.average) }} kWh</strong><em>Observed interval average</em></div>
+  <div class="kpi"><small>Highest observed interval</small><strong>{{ '{:.2f}'.format(stats.maximum) }} kWh</strong><em>{{ stats.peak }}</em></div>
+  <div class="kpi"><small>Lowest observed interval</small><strong>{{ '{:.2f}'.format(stats.minimum) }} kWh</strong><em>Observed dataset minimum</em></div>
+  <div class="kpi"><small>Optimization findings</small><strong>{{ recs|length }}</strong><em>Rule-based observations</em></div>
+  <div class="kpi"><small>Dataset coverage</small><strong>{{ daily_trend|length }} days</strong><em>Recent daily chart window</em></div>
+</div>
+
+<div class="grid two">
+  <div class="panel">
+    <div class="panel-head"><h3>Daily Energy Consumption</h3><span>Recent {{ daily_trend|length }} days</span></div>
+    <div id="optimization-daily" class="chart"></div>
+    <p class="chart-explanation">This chart shows measured daily electricity use and helps identify dates when consumption rises or falls.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Average Consumption by Hour</h3><span>Observed hourly profile</span></div>
+    <div id="optimization-hourly" class="chart"></div>
+    <p class="chart-explanation">Compare average use at each hour to spot recurring high-use periods before adjusting operating schedules.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Monthly Consumption Comparison</h3><span>Recent {{ monthly_trend|length }} months</span></div>
+    <div id="optimization-monthly" class="chart"></div>
+    <p class="chart-explanation">This chart compares measured monthly totals to help reveal seasonal changes and sustained increases in energy demand.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Average Consumption by Weekday</h3><span>Typical interval use</span></div>
+    <div id="optimization-weekday" class="chart"></div>
+    <p class="chart-explanation">Compare measured average consumption across weekdays to see whether operating patterns differ by day.</p>
+  </div>
+</div>
+
+<h2 class="section-title">Optimization Recommendations</h2>
+<p class="muted">Recommendations describe patterns in the uploaded data. Validate operational schedules before making changes; no savings are assumed.</p>
+{% if recs %}
+<div class="grid two">
+  {% for r in recs %}
+  <div class="panel">
+    <span class="tag">{{ r.priority }} priority</span>
+    <h3>{{ r.title }}</h3>
+    <p>{{ r.issue }}</p>
+    <b>Suggested action</b>
+    <p>{{ r.action }}</p>
+    <small class="muted">{{ r.impact }}</small>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">No optimization recommendations are available for this dataset.</div>
+{% endif %}
+
+<script>
+const daily={{ daily_trend|tojson }};
+const monthly={{ monthly_trend|tojson }};
+const hourly={{ breakdown.hourly|default({})|tojson }};
+const weekday={{ breakdown.weekday|default({})|tojson }};
+function optimizationLayout(){return {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:48,r:16,t:14,b:44},xaxis:{gridcolor:'#26313d'},yaxis:{gridcolor:'#26313d',title:'Kilowatt-hours (kWh)'},legend:{orientation:'h',y:-0.28},hovermode:'x unified'}}
+Plotly.newPlot('optimization-daily',[{x:daily.map(x=>x.date),y:daily.map(x=>x.kwh),type:'scatter',mode:'lines+markers',name:'Daily total',line:{color:'#2ee879',shape:'spline'},fill:'tozeroy',fillcolor:'rgba(46,232,121,.12)',hovertemplate:'%{x}<br>%{y:,.2f} kWh<extra>Daily consumption</extra>'}],optimizationLayout(),{responsive:true});
+const hours=Object.keys(hourly).sort((a,b)=>Number(a)-Number(b));
+Plotly.newPlot('optimization-hourly',[{x:hours.map(x=>Number(x)),y:hours.map(x=>hourly[x]),type:'scatter',mode:'lines+markers',name:'Average interval consumption',line:{color:'#368bff',shape:'spline'},hovertemplate:'Hour %{x}:00<br>%{y:,.2f} kWh<extra>Average consumption</extra>'}],Object.assign(optimizationLayout(),{xaxis:{title:'Hour of day',dtick:2,gridcolor:'#26313d'}}),{responsive:true});
+Plotly.newPlot('optimization-monthly',[{x:monthly.map(x=>x.month),y:monthly.map(x=>x.kwh),type:'bar',name:'Monthly total',marker:{color:'#8b6cf6'},hovertemplate:'%{x}<br>%{y:,.2f} kWh<extra>Monthly consumption</extra>'}],optimizationLayout(),{responsive:true});
+const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+Plotly.newPlot('optimization-weekday',[{x:days.filter(day=>weekday[day]!==undefined),y:days.filter(day=>weekday[day]!==undefined).map(day=>weekday[day]),type:'bar',name:'Average interval consumption',marker:{color:'#2ee879'},hovertemplate:'%{x}<br>%{y:,.2f} kWh<extra>Average consumption</extra>'}],optimizationLayout(),{responsive:true});
+</script>
+{% endif %}
+{% endblock %}

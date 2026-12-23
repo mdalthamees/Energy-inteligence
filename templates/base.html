@@ -20,14 +20,15 @@
         ('forecasting.forecasting','Energy Forecasting','⌁','forecasting'),
         ('anomalies.anomalies','Anomaly Detection','⚠','anomalies'),
         ('optimization.optimization','Energy Optimization','ϟ','optimization'),
-        ('optimization.optimization','Cost & Sustainability','◈','sustainability'),
+        ('optimization.cost_analysis','Cost Analysis','◈','cost'),
+        ('optimization.sustainability','Sustainability','♻','sustainability'),
         ('reports.reports','Reports & Insights','▤','reports')
       ] %}
       <a class="{{ 'active' if active==key else '' }}" href="{{ url_for(endpoint) }}"><span>{{ icon }}</span>{{ label }}</a>
       {% endfor %}
     </nav>
     <div class="side-promo">
-      <div class="promo-icon">☼</div>
+      <img class="promo-image" src="{{ url_for('static', filename='images/greener-tomorrow.png', v='20261223-2') }}" alt="Green Earth powered by solar panels and wind turbines">
       <b>Greener Tomorrow</b>
       <p>Starts with Smarter Energy Decisions.</p>
     </div>

@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Cost Analysis</h1>
+<p class="muted">Review electricity expenditure from uploaded cost data or calculate estimates with your tariff.</p>
+
+<div class="panel">
+  <h3>Cost calculation assumptions</h3>
+  <p class="muted">Uploaded electricity cost values are used when available; otherwise the tariff below is applied to measured consumption.</p>
+  <form method="post" class="inline-form">
+    <label>Electricity tariff (INR per Kilowatt-hour)
+      <input type="number" step="0.01" min="0" name="tariff" value="{{ tariff if tariff is not none else '' }}" {% if not has_cost_data %}required{% endif %}>
+    </label>
+    <label>Potential savings percentage
+      <input type="number" step="1" min="0" max="100" name="savings_rate" value="{{ savings_rate }}" required>
+    </label>
+    <button>Calculate costs</button>
+  </form>
+</div>
+
+{% if not has_data %}
+<div class="empty">Upload a CSV or Excel dataset with timestamp and electricity consumption records to analyze costs.</div>
+{% elif cost %}
+<div class="kpis">
+  <div class="kpi"><small>Total electricity consumption</small><strong>{{ '{:,.2f}'.format(cost.total_kwh) }} Kilowatt-hours (kWh)</strong><em>{{ cost.cost_source }}</em></div>
+  <div class="kpi"><small>Total electricity expenditure</small><strong>₹{{ '{:,.2f}'.format(cost.total_cost) }}</strong><em>Current dataset period</em></div>
+  <div class="kpi"><small>Average daily expenditure</small><strong>₹{{ '{:,.2f}'.format(cost.daily_cost) }}</strong><em>Observed-period average</em></div>
+  <div class="kpi"><small>Projected annual expenditure</small><strong>₹{{ '{:,.2f}'.format(cost.projected_annual_cost) }}</strong><em>365-day projection</em></div>
+  <div class="kpi"><small>Cost per unit</small><strong>₹{{ '{:.4f}'.format(cost.cost_per_unit) }} / kWh</strong><em>{{ cost.cost_source }}</em></div>
+  <div class="kpi"><small>Potential annual savings</small><strong>₹{{ '{:,.2f}'.format(cost.potential_savings) }}</strong><em>{{ '{:.0f}'.format(cost.savings_rate*100) }}% modeled reduction</em></div>
+</div>
+<div class="grid two">
+  <div class="panel"><div class="panel-head"><h3>Monthly Energy Cost Analysis</h3><span>Uploaded-period values</span></div><div id="monthly-cost" class="chart"></div><p class="chart-explanation">This chart compares monthly electricity expenditure using actual consumption and the available cost or tariff.</p></div>
+  <div class="panel"><div class="panel-head"><h3>Daily Electricity Expenditure Trends</h3><span>Daily totals</span></div><div id="daily-cost" class="chart"></div><p class="chart-explanation">This chart shows how electricity spending changes from day to day, helping reveal expensive operating periods.</p></div>
+  <div class="panel"><div class="panel-head"><h3>Actual Cost versus Optimized Cost</h3><span>Annual comparison</span></div><div id="cost-comparison" class="chart"></div><p class="chart-explanation">This chart compares the observed annualized cost with the modeled cost after the entered savings percentage.</p></div>
+  <div class="panel"><div class="panel-head"><h3>Monthly Consumption versus Cost</h3><span>Dual measurement view</span></div><div id="cost-consumption" class="chart"></div><p class="chart-explanation">This combined chart shows whether higher spending is explained by higher measured electricity consumption.</p></div>
+</div>
+{% elif not has_cost_data %}
+<div class="empty">Enter an electricity tariff and calculate costs. No expenditure is estimated until a tariff or uploaded cost data is available.</div>
+{% endif %}
+
+<script>
+const cost={{ cost|tojson }};
+function chartLayout(){return {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#aab4c0',size:10},margin:{l:48,r:18,t:18,b:48},xaxis:{gridcolor:'#26313d'},yaxis:{gridcolor:'#26313d'},legend:{orientation:'h',y:-0.28}}}
+if(cost){
+  const monthly=cost.monthly||[]; const daily=cost.daily||[];
+  Plotly.newPlot('monthly-cost',[{x:monthly.map(x=>x.month),y:monthly.map(x=>x.cost),type:'bar',marker:{color:'#368bff'},hovertemplate:'%{x}<br>₹%{y:,.2f}<extra>Monthly expenditure</extra>'}],Object.assign(chartLayout(),{yaxis:{title:'Expenditure (INR)',gridcolor:'#26313d'}}),{responsive:true});
+  Plotly.newPlot('daily-cost',[{x:daily.map(x=>x.date),y:daily.map(x=>x.cost),type:'scatter',mode:'lines',fill:'tozeroy',line:{color:'#2ee879',shape:'spline'},fillcolor:'rgba(46,232,121,.12)',hovertemplate:'%{x}<br>₹%{y:,.2f}<extra>Daily expenditure</extra>'}],Object.assign(chartLayout(),{yaxis:{title:'Expenditure (INR)',gridcolor:'#26313d'}}),{responsive:true});
+  Plotly.newPlot('cost-comparison',[{x:['Current annualized','Optimized annualized'],y:[cost.projected_annual_cost,cost.optimized_annual_cost],type:'bar',marker:{color:['#8b6cf6','#2ee879']},hovertemplate:'%{x}<br>₹%{y:,.2f}<extra></extra>'}],Object.assign(chartLayout(),{yaxis:{title:'Expenditure (INR)',gridcolor:'#26313d'}}),{responsive:true});
+  Plotly.newPlot('cost-consumption',[{x:monthly.map(x=>x.month),y:monthly.map(x=>x.kwh),type:'bar',name:'Consumption',marker:{color:'#368bff'}},{x:monthly.map(x=>x.month),y:monthly.map(x=>x.cost),type:'scatter',mode:'lines+markers',name:'Expenditure',yaxis:'y2',line:{color:'#2ee879'}}],Object.assign(chartLayout(),{yaxis:{title:'Kilowatt-hours (kWh)',gridcolor:'#26313d'},yaxis2:{title:'Expenditure (INR)',overlaying:'y',side:'right',gridcolor:'transparent'}}),{responsive:true});
+}
+</script>
+{% endblock %}
